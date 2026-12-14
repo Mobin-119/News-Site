@@ -1,7 +1,17 @@
 <?php
-$user   = $_SESSION['user'] ?? null;
+$user = $_SESSION['user'] ?? null;
 $active = $active ?? 'home';
+$pageTitle = $pageTitle ?? 'پایگاه خبری دانشگاه ملی مهارت';
 ?>
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?php echo e($pageTitle); ?></title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
 <header class="site-header">
     <div class="wrap header-inner">
         <a href="index.php" class="brand">

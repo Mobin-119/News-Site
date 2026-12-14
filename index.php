@@ -1,23 +1,8 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/init.php';
 
-$categories = [
-    'campus'  => 'دانشگاهی',
-    'science' => 'علمی',
-    'events'  => 'رویدادها',
-    'sports'  => 'ورزشی',
-];
-
-$all = [];
-$file = __DIR__ . '/data/news.json';
-if (is_file($file)) {
-    $all = json_decode(file_get_contents($file), true);
-    if (!is_array($all)) {
-        $all = [];
-    }
-}
-
-$all = array_reverse($all);
+$storage = new NewsStorage(__DIR__ . '/data/news.json');
+$categories = get_categories();
 
 $q = '';
 if (isset($_GET['q']) && is_string($_GET['q'])) {
@@ -29,87 +14,31 @@ if (isset($_GET['cat']) && is_string($_GET['cat']) && array_key_exists($_GET['ca
     $cat = $_GET['cat'];
 }
 
-$saved = isset($_GET['saved']);
+$all = $storage->all();
+$articles = $cat !== '' ? $storage->searchByCategory($cat) : $all;
 
-function fa_number($number)
-{
-    $en = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    $fa = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
-    return str_replace($en, $fa, (string) $number);
+if ($q !== '') {
+    $found = [];
+    foreach ($articles as $article) {
+        if (mb_stripos($article->title, $q) !== false) {
+            $found[] = $article;
+        }
+    }
+    $articles = $found;
 }
 
-function g2j($gy, $gm, $gd)
-{
-    $g_days = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-    $jy = $gy <= 1600 ? 0 : 979;
-    $gy -= $gy <= 1600 ? 621 : 1600;
-    $gy2 = $gm > 2 ? $gy + 1 : $gy;
-    $days = 365 * $gy
-        + intdiv($gy2 + 3, 4)
-        - intdiv($gy2 + 99, 100)
-        + intdiv($gy2 + 399, 400)
-        - 80 + $gd + $g_days[$gm - 1];
-
-    $jy += 33 * intdiv($days, 12053);
-    $days %= 12053;
-    $jy += 4 * intdiv($days, 1461);
-    $days %= 1461;
-    if ($days > 365) {
-        $jy += intdiv($days - 1, 365);
-        $days = ($days - 1) % 365;
-    }
-    $jm = $days < 186 ? 1 + intdiv($days, 31) : 7 + intdiv($days - 186, 30);
-    $jd = 1 + ($days < 186 ? $days % 31 : ($days - 186) % 30);
-
-    return [$jy, $jm, $jd];
-}
-
-function jalali_date($datetime)
-{
-    $time = strtotime($datetime);
-    if ($time === false) {
-        return $datetime;
-    }
-
-    [$jy, $jm, $jd] = g2j((int) date('Y', $time), (int) date('n', $time), (int) date('j', $time));
-    $months = [
-        1 => 'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-        'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
-    ];
-
-    return fa_number($jd) . ' ' . $months[$jm] . ' ' . fa_number($jy)
-        . ' ساعت ' . fa_number(date('H:i', $time));
-}
-
-$visible = [];
-foreach ($all as $item) {
-    if ($cat !== '' && ($item['category'] ?? '') !== $cat) {
-        continue;
-    }
-    if ($q !== '' && mb_stripos($item['title'] ?? '', $q) === false) {
-        continue;
-    }
-    $visible[] = $item;
-}
-
-$count = count($visible);
+$count = count($articles);
 
 $perCategory = [];
-foreach ($all as $item) {
-    $key = $item['category'] ?? '';
-    $perCategory[$key] = ($perCategory[$key] ?? 0) + 1;
+foreach ($all as $article) {
+    $perCategory[$article->category] = ($perCategory[$article->category] ?? 0) + 1;
 }
+
+$saved = isset($_GET['saved']);
+$pageTitle = 'تازه‌ترین اخبار — پایگاه خبری دانشگاه ملی مهارت';
+
+require __DIR__ . '/includes/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>پایگاه خبری دانشگاه ملی مهارت</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-<?php $active = 'home'; require __DIR__ . '/header.php'; ?>
 
 <main class="wrap">
     <section class="hero">
@@ -119,9 +48,9 @@ foreach ($all as $item) {
         </div>
         <form method="get" class="search">
             <input type="text" name="q" placeholder="عنوان خبر را جستجو کنید…"
-                   value="<?php echo htmlspecialchars($q); ?>">
+                   value="<?php echo e($q); ?>">
             <?php if ($cat !== ''): ?>
-                <input type="hidden" name="cat" value="<?php echo htmlspecialchars($cat); ?>">
+                <input type="hidden" name="cat" value="<?php echo e($cat); ?>">
             <?php endif; ?>
             <button type="submit">جستجو</button>
         </form>
@@ -133,12 +62,12 @@ foreach ($all as $item) {
 
     <div class="chips">
         <a href="index.php" class="chip<?php echo $cat === '' ? ' is-active' : ''; ?>">
-            همه <span><?php echo fa_number(count($all)); ?></span>
+            همه <span><?php echo fa_number($storage->count()); ?></span>
         </a>
         <?php foreach ($categories as $key => $label): ?>
-            <a href="index.php?cat=<?php echo $key; ?>"
+            <a href="index.php?cat=<?php echo e($key); ?>"
                class="chip<?php echo $cat === $key ? ' is-active' : ''; ?>">
-                <?php echo $label; ?>
+                <?php echo e($label); ?>
                 <span><?php echo fa_number($perCategory[$key] ?? 0); ?></span>
             </a>
         <?php endforeach; ?>
@@ -147,32 +76,32 @@ foreach ($all as $item) {
     <p class="result-count">
         <?php echo fa_number($count); ?> خبر پیدا شد
         <?php if ($cat !== ''): ?>
-            در دسته «<?php echo $categories[$cat]; ?>»
+            در دسته «<?php echo e($categories[$cat]); ?>»
         <?php endif; ?>
     </p>
 
     <section class="news-list">
-        <?php foreach ($visible as $item): ?>
+        <?php foreach ($articles as $article): ?>
             <article class="card">
                 <div class="card-meta">
-                    <span class="tag tag-<?php echo htmlspecialchars($item['category'] ?? ''); ?>">
-                        <?php echo $categories[$item['category'] ?? ''] ?? 'بدون دسته'; ?>
+                    <span class="tag tag-<?php echo e($article->category); ?>">
+                        <?php echo e($article->categoryLabel()); ?>
                     </span>
-                    <span class="date"><?php echo jalali_date($item['created_at'] ?? ''); ?></span>
-                    <?php if (!empty($item['important'])): ?>
+                    <span class="date"><?php echo jalali_date($article->createdAt); ?></span>
+                    <?php if ($article->important): ?>
                         <span class="badge">مهم</span>
                     <?php endif; ?>
                 </div>
 
-                <h2><?php echo htmlspecialchars($item['title'] ?? ''); ?></h2>
-                <p><?php echo nl2br(htmlspecialchars($item['body'] ?? '')); ?></p>
+                <h2><?php echo e($article->title); ?></h2>
+                <p><?php echo nl2br(e($article->shortBody())); ?></p>
 
                 <div class="card-footer">
-                    <?php if (!empty($item['source'])): ?>
-                        <a class="source" href="<?php echo htmlspecialchars($item['source']); ?>"
+                    <?php if ($article->source !== ''): ?>
+                        <a class="source" href="<?php echo e($article->source); ?>"
                            target="_blank" rel="noopener">منبع خبر</a>
                     <?php endif; ?>
-                    <span class="author"><?php echo htmlspecialchars($item['email'] ?? ''); ?></span>
+                    <span class="author"><?php echo e($article->email); ?></span>
                 </div>
             </article>
         <?php endforeach; ?>
@@ -186,8 +115,4 @@ foreach ($all as $item) {
     <?php endif; ?>
 </main>
 
-<footer class="site-footer">
-    <div class="wrap">پایگاه خبری دانشگاه ملی مهارت — نسخه آزمایشی درس برنامه‌نویسی وب</div>
-</footer>
-</body>
-</html>
+<?php require __DIR__ . '/includes/footer.php'; ?>

@@ -1,9 +1,8 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/init.php';
 
 if (isset($_SESSION['user'])) {
-    header('Location: index.php');
-    exit;
+    redirect('index.php');
 }
 
 $genders = [
@@ -12,47 +11,40 @@ $genders = [
 ];
 
 $interests = [
-    'sport'     => 'ورزش',
-    'art'       => 'هنر',
-    'tech'      => 'فناوری',
+    'sport'      => 'ورزش',
+    'art'        => 'هنر',
+    'tech'       => 'فناوری',
     'literature' => 'ادبیات',
 ];
 
-$errors = [];
+$mode = ($_REQUEST['mode'] ?? '') === 'register' ? 'register' : 'login';
+$next = ($_REQUEST['next'] ?? '') === 'add_news.php' ? 'add_news.php' : '';
 
-$mode = 'login';
-if (isset($_REQUEST['mode']) && $_REQUEST['mode'] === 'register') {
-    $mode = 'register';
-}
+$validator = new Validator();
 
-$next = '';
-if (isset($_REQUEST['next']) && $_REQUEST['next'] === 'add_news.php') {
-    $next = 'add_news.php';
-}
-
-$name      = '';
-$email     = '';
-$gender    = '';
-$selected  = [];
-$agree     = false;
+$name = '';
+$email = '';
+$gender = '';
+$selected = [];
+$agree = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email    = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
+    $email = post_text('email');
+    $password = post_text('password', false);
+
+    $usersFile = __DIR__ . '/data/users.json';
+    $users = [];
+    if (is_file($usersFile)) {
+        $users = json_decode((string) file_get_contents($usersFile), true);
+        if (!is_array($users)) {
+            $users = [];
+        }
+    }
 
     if ($mode === 'login') {
-        if ($email === '' || $password === '') {
-            $errors['login'] = 'ایمیل و رمز عبور را بنویسید.';
-        } else {
-            $users = [];
-            $file = __DIR__ . '/data/users.json';
-            if (is_file($file)) {
-                $users = json_decode(file_get_contents($file), true);
-                if (!is_array($users)) {
-                    $users = [];
-                }
-            }
+        $validator->check('login', $email !== '' && $password !== '', 'ایمیل و رمز عبور را بنویسید.');
 
+        if (!$validator->hasErrors()) {
             $found = null;
             foreach ($users as $user) {
                 if (mb_strtolower($user['email'] ?? '') === mb_strtolower($email)) {
@@ -61,82 +53,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            if ($found === null || !password_verify($password, $found['password'] ?? '')) {
-                $errors['login'] = 'ایمیل یا رمز عبور درست نیست.';
-            } else {
+            $ok = $found !== null && password_verify($password, $found['password'] ?? '');
+            $validator->check('login', $ok, 'ایمیل یا رمز عبور درست نیست.');
+
+            if (!$validator->hasErrors()) {
                 $_SESSION['user'] = [
                     'name'  => $found['name'] ?? '',
                     'email' => $found['email'] ?? '',
                 ];
-
-                header('Location: ' . ($next !== '' ? 'add_news.php' : 'index.php'));
-                exit;
+                redirect($next !== '' ? 'add_news.php' : 'index.php');
             }
         }
     } else {
-        $name     = trim($_POST['name'] ?? '');
-        $confirm  = $_POST['confirm'] ?? '';
-        $gender   = $_POST['gender'] ?? '';
-        $selected = $_POST['interests'] ?? [];
-        $agree    = isset($_POST['agree']);
+        $name = post_text('name');
+        $confirm = post_text('confirm', false);
+        $gender = post_text('gender');
+        $selected = post_list('interests');
+        $agree = isset($_POST['agree']);
 
-        if (!is_array($selected)) {
-            $selected = [];
-        }
+        $validator->required('name', $name, 'نام و نام خانوادگی را بنویسید.');
+        $validator->length('name', $name, 3, 50, 'نام باید بین ۳ تا ۵۰ حرف باشد.');
+        $validator->email('email', $email, 'ایمیل معتبر نیست.');
+        $validator->check('password', strlen($password) >= 8, 'رمز عبور باید حداقل ۸ کاراکتر باشد.');
+        $validator->check('password', (bool) preg_match('/[A-Za-z]/', $password), 'رمز عبور باید حداقل یک حرف انگلیسی داشته باشد.');
+        $validator->check('password', (bool) preg_match('/[0-9]/', $password), 'رمز عبور باید حداقل یک عدد داشته باشد.');
+        $validator->check('confirm', $confirm === $password, 'تکرار رمز با رمز عبور یکسان نیست.');
+        $validator->inList('gender', $gender, array_keys($genders), 'جنسیت را انتخاب کنید.');
+        $validator->check('interests', count(array_diff($selected, array_keys($interests))) === 0, 'گزینه علاقه‌مندی‌ها معتبر نیست.');
+        $validator->check('agree', $agree, 'برای ثبت‌نام باید قوانین سایت را بپذیرید.');
 
-        if ($name === '') {
-            $errors['name'] = 'نام و نام خانوادگی را بنویسید.';
-        } elseif (mb_strlen($name) < 3) {
-            $errors['name'] = 'نام باید حداقل ۳ حرف باشد.';
-        }
-
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['email'] = 'ایمیل معتبر نیست.';
-        }
-
-        if (strlen($password) < 8) {
-            $errors['password'] = 'رمز عبور باید حداقل ۸ کاراکتر باشد.';
-        } elseif (!preg_match('/[A-Za-z]/', $password)) {
-            $errors['password'] = 'رمز عبور باید حداقل یک حرف انگلیسی داشته باشد.';
-        } elseif (!preg_match('/[0-9]/', $password)) {
-            $errors['password'] = 'رمز عبور باید حداقل یک عدد داشته باشد.';
-        }
-
-        if ($confirm !== $password) {
-            $errors['confirm'] = 'تکرار رمز با رمز عبور یکسان نیست.';
-        }
-
-        if (!array_key_exists($gender, $genders)) {
-            $errors['gender'] = 'جنسیت را انتخاب کنید.';
-        }
-
-        if (count(array_diff($selected, array_keys($interests))) > 0) {
-            $errors['interests'] = 'گزینه علاقه‌مندی‌ها معتبر نیست.';
-        }
-
-        if (!$agree) {
-            $errors['agree'] = 'برای ثبت‌نام باید قوانین سایت را بپذیرید.';
-        }
-
-        $file = __DIR__ . '/data/users.json';
-        if (!isset($errors['email']) && is_file($file)) {
-            $users = json_decode(file_get_contents($file), true);
-            if (is_array($users)) {
-                foreach ($users as $user) {
-                    if (mb_strtolower($user['email'] ?? '') === mb_strtolower($email)) {
-                        $errors['email'] = 'با این ایمیل قبلاً ثبت‌نام شده است.';
-                        break;
-                    }
-                }
+        $taken = false;
+        foreach ($users as $user) {
+            if (mb_strtolower($user['email'] ?? '') === mb_strtolower($email)) {
+                $taken = true;
+                break;
             }
         }
+        $validator->check('email', !$taken, 'با این ایمیل قبلاً ثبت‌نام شده است.');
 
-        if (count($errors) === 0) {
-            $users = json_decode(file_get_contents($file), true);
-            if (!is_array($users)) {
-                $users = [];
-            }
-
+        if (!$validator->hasErrors()) {
             $users[] = [
                 'name'       => $name,
                 'email'      => $email,
@@ -146,27 +101,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'created_at' => date('Y-m-d H:i'),
             ];
 
-            file_put_contents($file, json_encode($users, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            file_put_contents($usersFile, json_encode($users, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 
-            header('Location: register.php?mode=login&registered=1');
-            exit;
+            redirect('register.php?mode=login&registered=1' . ($next !== '' ? '&next=' . $next : ''));
         }
     }
 }
 
 $registered = isset($_GET['registered']);
-$nextParam  = $next !== '' ? '&next=' . $next : '';
+$nextParam = $next !== '' ? '&next=' . $next : '';
+$pageTitle = 'ثبت‌نام یا ورود — پایگاه خبری دانشگاه ملی مهارت';
+
+require __DIR__ . '/includes/header.php';
 ?>
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ثبت‌نام یا ورود</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-<?php $active = 'auth'; require __DIR__ . '/header.php'; ?>
 
 <main class="wrap narrow">
     <div class="page-head">
@@ -185,12 +132,12 @@ $nextParam  = $next !== '' ? '&next=' . $next : '';
            class="<?php echo $mode === 'register' ? 'active' : ''; ?>">ساخت حساب جدید</a>
     </div>
 
-    <?php if (count($errors) > 0 && $mode === 'login'): ?>
+    <?php if ($validator->hasErrors() && $mode === 'login'): ?>
         <div class="alert">
             <strong>ورود انجام نشد.</strong>
-            <?php echo $errors['login']; ?>
+            <?php echo e($validator->error('login')); ?>
         </div>
-    <?php elseif (count($errors) > 0): ?>
+    <?php elseif ($validator->hasErrors()): ?>
         <div class="alert">
             <strong>ثبت‌نام انجام نشد.</strong>
             خطاهای زیر را برطرف کنید.
@@ -198,45 +145,37 @@ $nextParam  = $next !== '' ? '&next=' . $next : '';
     <?php endif; ?>
 
     <form method="post" class="card form-card" novalidate>
-        <input type="hidden" name="mode" value="<?php echo $mode; ?>">
+        <input type="hidden" name="mode" value="<?php echo e($mode); ?>">
         <?php if ($next !== ''): ?>
-            <input type="hidden" name="next" value="<?php echo htmlspecialchars($next); ?>">
+            <input type="hidden" name="next" value="<?php echo e($next); ?>">
         <?php endif; ?>
 
         <?php if ($mode === 'register'): ?>
             <div class="field">
                 <label for="name">نام و نام خانوادگی *</label>
-                <input type="text" id="name" name="name" value="<?php echo htmlspecialchars($name); ?>">
-                <?php if (isset($errors['name'])): ?>
-                    <span class="error"><?php echo $errors['name']; ?></span>
-                <?php endif; ?>
+                <input type="text" id="name" name="name" value="<?php echo e($name); ?>">
+                <?php show_error($validator->error('name')); ?>
             </div>
         <?php endif; ?>
 
         <div class="field">
             <label for="email">ایمیل *</label>
             <input type="email" id="email" name="email" dir="ltr"
-                   value="<?php echo htmlspecialchars($email); ?>">
-            <?php if (isset($errors['email'])): ?>
-                <span class="error"><?php echo $errors['email']; ?></span>
-            <?php endif; ?>
+                   value="<?php echo e($email); ?>">
+            <?php show_error($validator->error('email')); ?>
         </div>
 
         <div class="field">
             <label for="password">رمز عبور *</label>
             <input type="password" id="password" name="password" dir="ltr">
-            <?php if (isset($errors['password'])): ?>
-                <span class="error"><?php echo $errors['password']; ?></span>
-            <?php endif; ?>
+            <?php show_error($validator->error('password')); ?>
         </div>
 
         <?php if ($mode === 'register'): ?>
             <div class="field">
                 <label for="confirm">تکرار رمز عبور *</label>
                 <input type="password" id="confirm" name="confirm" dir="ltr">
-                <?php if (isset($errors['confirm'])): ?>
-                    <span class="error"><?php echo $errors['confirm']; ?></span>
-                <?php endif; ?>
+                <?php show_error($validator->error('confirm')); ?>
             </div>
             <p class="hint-line">رمز عبور حداقل ۸ کاراکتر باشد و هم حرف و هم عدد داشته باشد.</p>
 
@@ -245,15 +184,13 @@ $nextParam  = $next !== '' ? '&next=' . $next : '';
                 <div class="options">
                     <?php foreach ($genders as $key => $label): ?>
                         <label>
-                            <input type="radio" name="gender" value="<?php echo $key; ?>"
+                            <input type="radio" name="gender" value="<?php echo e($key); ?>"
                                 <?php if ($gender === $key) { echo 'checked'; } ?>>
-                            <?php echo $label; ?>
+                            <?php echo e($label); ?>
                         </label>
                     <?php endforeach; ?>
                 </div>
-                <?php if (isset($errors['gender'])): ?>
-                    <span class="error"><?php echo $errors['gender']; ?></span>
-                <?php endif; ?>
+                <?php show_error($validator->error('gender')); ?>
             </div>
 
             <div class="field">
@@ -261,15 +198,13 @@ $nextParam  = $next !== '' ? '&next=' . $next : '';
                 <div class="options">
                     <?php foreach ($interests as $key => $label): ?>
                         <label>
-                            <input type="checkbox" name="interests[]" value="<?php echo $key; ?>"
-                                <?php if (in_array($key, $selected)) { echo 'checked'; } ?>>
-                            <?php echo $label; ?>
+                            <input type="checkbox" name="interests[]" value="<?php echo e($key); ?>"
+                                <?php if (in_array($key, $selected, true)) { echo 'checked'; } ?>>
+                            <?php echo e($label); ?>
                         </label>
                     <?php endforeach; ?>
                 </div>
-                <?php if (isset($errors['interests'])): ?>
-                    <span class="error"><?php echo $errors['interests']; ?></span>
-                <?php endif; ?>
+                <?php show_error($validator->error('interests')); ?>
             </div>
 
             <div class="field">
@@ -278,9 +213,7 @@ $nextParam  = $next !== '' ? '&next=' . $next : '';
                         <?php if ($agree) { echo 'checked'; } ?>>
                     قوانین سایت را می‌پذیرم.
                 </label>
-                <?php if (isset($errors['agree'])): ?>
-                    <span class="error"><?php echo $errors['agree']; ?></span>
-                <?php endif; ?>
+                <?php show_error($validator->error('agree')); ?>
             </div>
         <?php endif; ?>
 
@@ -288,8 +221,4 @@ $nextParam  = $next !== '' ? '&next=' . $next : '';
     </form>
 </main>
 
-<footer class="site-footer">
-    <div class="wrap">پایگاه خبری دانشگاه — نسخه آزمایشی درس برنامه‌نویسی وب</div>
-</footer>
-</body>
-</html>
+<?php require __DIR__ . '/includes/footer.php'; ?>
