@@ -1,0 +1,14 @@
+# داده کاربران شامل رمز عبور است
+data/users.json
+
+# فایل‌های موقت
+*.tmp
+*.log
+.preview-*.png
+
+# فایل‌های سیستم و ویرایشگر
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
