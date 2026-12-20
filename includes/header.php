@@ -9,7 +9,7 @@ $pageTitle = $pageTitle ?? 'پایگاه خبری دانشگاه ملی مهار
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?php echo e($pageTitle); ?></title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="site-header">

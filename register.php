@@ -5,6 +5,8 @@ if (isset($_SESSION['user'])) {
     redirect('index.php');
 }
 
+$users = new UserStorage(Database::connect());
+
 $genders = [
     'female' => 'زن',
     'male'   => 'مرد',
@@ -32,28 +34,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = post_text('email');
     $password = post_text('password', false);
 
-    $usersFile = __DIR__ . '/data/users.json';
-    $users = [];
-    if (is_file($usersFile)) {
-        $users = json_decode((string) file_get_contents($usersFile), true);
-        if (!is_array($users)) {
-            $users = [];
-        }
-    }
-
     if ($mode === 'login') {
         $validator->check('login', $email !== '' && $password !== '', 'ایمیل و رمز عبور را بنویسید.');
 
         if (!$validator->hasErrors()) {
-            $found = null;
-            foreach ($users as $user) {
-                if (mb_strtolower($user['email'] ?? '') === mb_strtolower($email)) {
-                    $found = $user;
-                    break;
-                }
-            }
-
-            $ok = $found !== null && password_verify($password, $found['password'] ?? '');
+            $found = $users->findByEmail($email);
+            $ok = $found !== null && password_verify($password, $found['password_hash'] ?? '');
             $validator->check('login', $ok, 'ایمیل یا رمز عبور درست نیست.');
 
             if (!$validator->hasErrors()) {
@@ -81,27 +67,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $validator->inList('gender', $gender, array_keys($genders), 'جنسیت را انتخاب کنید.');
         $validator->check('interests', count(array_diff($selected, array_keys($interests))) === 0, 'گزینه علاقه‌مندی‌ها معتبر نیست.');
         $validator->check('agree', $agree, 'برای ثبت‌نام باید قوانین سایت را بپذیرید.');
-
-        $taken = false;
-        foreach ($users as $user) {
-            if (mb_strtolower($user['email'] ?? '') === mb_strtolower($email)) {
-                $taken = true;
-                break;
-            }
-        }
-        $validator->check('email', !$taken, 'با این ایمیل قبلاً ثبت‌نام شده است.');
+        $validator->check('email', !$users->emailExists($email), 'با این ایمیل قبلاً ثبت‌نام شده است.');
 
         if (!$validator->hasErrors()) {
-            $users[] = [
-                'name'       => $name,
-                'email'      => $email,
-                'password'   => password_hash($password, PASSWORD_DEFAULT),
-                'gender'     => $gender,
-                'interests'  => array_values($selected),
-                'created_at' => date('Y-m-d H:i'),
-            ];
-
-            file_put_contents($usersFile, json_encode($users, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            // رمز عبور داخل UserStorage با password_hash هش می‌شود
+            $users->create($name, $email, $password, $gender, array_values($selected));
 
             redirect('register.php?mode=login&registered=1' . ($next !== '' ? '&next=' . $next : ''));
         }

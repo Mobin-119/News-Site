@@ -9,6 +9,7 @@ class Article
     public bool $important;
     public string $source;
     public string $createdAt;
+    public int $id;
 
     public function __construct(
         string $title,
@@ -17,7 +18,8 @@ class Article
         string $email,
         bool $important,
         string $createdAt = '',
-        string $source = ''
+        string $source = '',
+        int $id = 0
     ) {
         $this->title = $title;
         $this->category = $category;
@@ -25,7 +27,8 @@ class Article
         $this->email = $email;
         $this->important = $important;
         $this->source = $source;
-        $this->createdAt = $createdAt !== '' ? $createdAt : date('Y-m-d H:i');
+        $this->createdAt = $createdAt !== '' ? $createdAt : date('Y-m-d H:i:s');
+        $this->id = $id;
     }
 
     public function categoryLabel(): string
@@ -47,6 +50,7 @@ class Article
     public function toArray(): array
     {
         return [
+            'id'         => $this->id,
             'title'      => $this->title,
             'category'   => $this->category,
             'body'       => $this->body,
@@ -66,7 +70,8 @@ class Article
             $data['email'] ?? '',
             (bool) ($data['important'] ?? false),
             $data['created_at'] ?? '',
-            $data['source'] ?? ''
+            $data['source'] ?? '',
+            (int) ($data['id'] ?? 0)
         );
     }
 }

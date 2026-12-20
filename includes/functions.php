@@ -41,6 +41,29 @@ function redirect(string $url): void
     exit;
 }
 
+// قاعده‌های مشترک اعتبارسنجی خبر (ثبت و ویرایش)
+function validate_news(
+    Validator $v,
+    string $title,
+    string $category,
+    string $body,
+    string $email,
+    string $source = ''
+): void {
+    $v->required('title', $title, 'عنوان خبر را بنویسید.');
+    $v->length('title', $title, 5, 100, 'عنوان خبر باید بین ۵ تا ۱۰۰ حرف باشد.');
+    $v->inList('category', $category, array_keys(get_categories()), 'دسته‌بندی خبر را انتخاب کنید.');
+    $v->length('body', $body, 20, 2000, 'متن خبر باید بین ۲۰ تا ۲۰۰۰ حرف باشد.');
+    $v->email('author_email', $email, 'ایمیل معتبر نیست.');
+    $v->url('source', $source, 'آدرس منبع خبر درست نیست. نمونه: https://example.com/news');
+}
+
+// آیا کاربر وارد شده است؟
+function is_logged_in(): bool
+{
+    return !empty($_SESSION['user']);
+}
+
 function show_error(string $message): void
 {
     if ($message !== '') {

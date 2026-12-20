@@ -353,6 +353,14 @@ button:active {
     font-size: 14px;
 }
 
+.card h2 a {
+    color: inherit;
+}
+
+.card h2 a:hover {
+    color: var(--brand-2);
+}
+
 .card-footer {
     display: flex;
     flex-wrap: wrap;
@@ -386,6 +394,95 @@ button:active {
     display: block;
     color: var(--ink);
     margin-bottom: 4px;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--line);
+    font-size: 12px;
+}
+
+.actions form {
+    margin: 0;
+    display: inline-flex;
+}
+
+.actions a,
+.link-btn {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.8;
+    border: 1px solid var(--line);
+    background: #eef2f7;
+    color: var(--brand);
+}
+
+.actions a:hover {
+    background: #e2eaf3;
+}
+
+.link-btn {
+    background: transparent;
+    color: var(--danger);
+    border-color: #f0c4ca;
+}
+
+.link-btn:hover {
+    background: #fdecee;
+    color: var(--danger);
+    text-decoration: none;
+}
+
+.single h1 {
+    margin: 0 0 12px;
+    font-size: 22px;
+    color: var(--brand);
+    line-height: 1.7;
+}
+
+.article-body {
+    color: #3b4c5c;
+    font-size: 15px;
+    margin: 0 0 14px;
+}
+
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 22px;
+}
+
+.pagination a,
+.pagination span {
+    min-width: 36px;
+    text-align: center;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.pagination a:hover {
+    border-color: var(--brand-2);
+    color: var(--brand-2);
+}
+
+.pagination .is-active {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
 }
 
 .page-head {
